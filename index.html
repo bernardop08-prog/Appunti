@@ -114,54 +114,12 @@
   .msg.success { background: #f0fdf4; color: var(--success); border: 1px solid #bbf7d0; }
   .msg.error { background: #fef2f2; color: var(--danger); border: 1px solid #fca5a5; }
 
-  /* CONFIG SCREEN */
-  #config-screen { display: none; position: fixed; inset: 0; background: var(--sidebar-bg); z-index: 300; align-items: center; justify-content: center; }
-  #config-screen.open { display: flex; }
-  .config-box { background: var(--card); border-radius: 16px; padding: 36px; max-width: 560px; width: 100%; margin: 20px; }
-  .config-box h2 { font-family: 'Lora', serif; font-size: 22px; margin-bottom: 8px; }
-  .config-box > p { color: var(--ink-soft); font-size: 14px; margin-bottom: 24px; line-height: 1.6; }
-  .config-step { background: var(--accent-light); border: 1px solid var(--accent-border); border-radius: 10px; padding: 16px; margin-bottom: 12px; font-size: 13px; line-height: 1.6; color: var(--ink); }
-  .config-step strong { color: var(--accent); }
-  .config-step code { background: #e0e7ff; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
-  .config-link { color: var(--accent); text-decoration: underline; cursor: pointer; }
+
 </style>
 </head>
 <body>
 
-<!-- CONFIG SCREEN (shown if Firebase not configured) -->
-<div id="config-screen">
-  <div class="config-box">
-    <h2>⚙️ Configura Firebase</h2>
-    <p>Per condividere gli appunti con i tuoi compagni hai bisogno di un database gratuito su Firebase. Segui questi passi (circa 10 minuti):</p>
-    <div class="config-step">
-      <strong>1.</strong> Vai su <a class="config-link" href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> e accedi con il tuo account Google.
-    </div>
-    <div class="config-step">
-      <strong>2.</strong> Clicca <strong>Aggiungi progetto</strong> → dai un nome (es. "appunti-scuola") → continua fino a creare il progetto.
-    </div>
-    <div class="config-step">
-      <strong>3.</strong> Nel menu a sinistra vai su <strong>Firestore Database</strong> → <strong>Crea database</strong> → scegli <strong>Modalità test</strong> → continua.
-    </div>
-    <div class="config-step">
-      <strong>4.</strong> Vai su <strong>Impostazioni progetto</strong> (icona ⚙️ in alto a sinistra) → scorri fino a <strong>Le tue app</strong> → clicca l'icona <code>&lt;/&gt;</code> (Web) → registra l'app → copia la tua <strong>firebaseConfig</strong>.
-    </div>
-    <div class="config-step">
-      <strong>5.</strong> Incolla qui sotto la tua <code>firebaseConfig</code> (puoi copiare tutto il blocco <code>const firebaseConfig = { ... }</code>):
-    </div>
-    <div class="field" style="margin-bottom:12px">
-      <textarea id="firebase-config-input" style="width:100%;min-height:130px;padding:10px;font-family:monospace;font-size:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--page);outline:none;resize:vertical" placeholder='const firebaseConfig = {
-  apiKey: "AIza...",
-  authDomain: "...",
-  projectId: "...",
-  storageBucket: "...",
-  messagingSenderId: "...",
-  appId: "..."
-};'></textarea>
-    </div>
-    <div id="config-error" class="msg error" style="display:none"></div>
-    <button class="btn btn-primary" onclick="applyConfig()" style="width:100%">Salva configurazione e continua</button>
-  </div>
-</div>
+
 
 <!-- SIDEBAR -->
 <aside id="sidebar">
@@ -283,11 +241,7 @@
       <button class="btn btn-primary" onclick="changePassword()">Cambia password</button>
       <div id="pw-msg" style="margin-top:8px"></div>
     </div>
-    <div class="admin-section">
-      <h3>Database</h3>
-      <p style="font-size:13px;color:var(--ink-soft);margin-bottom:12px">Vuoi collegare un nuovo database Firebase? Clicca qui sotto per reinserire la configurazione.</p>
-      <button class="btn btn-danger" onclick="resetConfig()">Reimposta configurazione Firebase</button>
-    </div>
+
   </div>
 </div>
 
@@ -297,7 +251,6 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getFirestore, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const PW_KEY = 'appunti_pw';
-const CFG_KEY = 'appunti_firebase_cfg';
 
 let db = null;
 let subjects = [];
@@ -307,40 +260,7 @@ let currentSubject = null;
 let currentTopic = null;
 let unsubscribe = null;
 
-// ── CONFIG ──────────────────────────────────────────────
-function getSavedConfig() {
-  try { return JSON.parse(localStorage.getItem(CFG_KEY)); } catch { return null; }
-}
 
-function applyConfig() {
-  const raw = document.getElementById('firebase-config-input').value.trim();
-  const errEl = document.getElementById('config-error');
-  errEl.style.display = 'none';
-  let cfg = null;
-  try {
-    // support both "const firebaseConfig = {...}" and raw JSON
-    const jsonStr = raw.replace(/^.*?=\s*/, '').replace(/;?\s*$/, '');
-    cfg = JSON.parse(jsonStr);
-  } catch {
-    try { cfg = eval('(' + raw.replace(/^.*?=\s*/, '') + ')'); } catch { cfg = null; }
-  }
-  if (!cfg || !cfg.apiKey || !cfg.projectId) {
-    errEl.style.display = 'block';
-    errEl.textContent = 'Configurazione non valida. Assicurati di aver copiato tutto il blocco firebaseConfig.';
-    return;
-  }
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-  document.getElementById('config-screen').classList.remove('open');
-  initFirebase(cfg);
-}
-window.applyConfig = applyConfig;
-
-function resetConfig() {
-  if (!confirm('Sei sicuro? Dovrai reinserire la configurazione Firebase.')) return;
-  localStorage.removeItem(CFG_KEY);
-  location.reload();
-}
-window.resetConfig = resetConfig;
 
 // ── FIREBASE INIT ────────────────────────────────────────
 function initFirebase(cfg) {
@@ -641,13 +561,17 @@ function changePassword() {
 window.changePassword = changePassword;
 
 // ── BOOT ─────────────────────────────────────────────────
-const savedCfg = getSavedConfig();
-if (savedCfg) {
-  initFirebase(savedCfg);
-} else {
-  document.getElementById('loading').style.display = 'none';
-  document.getElementById('config-screen').classList.add('open');
-}
+const FIREBASE_CFG = {
+  apiKey: "AIzaSyBQ7Jvt1rb1qldgETfuFwmCGdIrZxg5eOE",
+  authDomain: "appunti-dd8ff.firebaseapp.com",
+  databaseURL: "https://appunti-dd8ff-default-rtdb.firebaseio.com",
+  projectId: "appunti-dd8ff",
+  storageBucket: "appunti-dd8ff.firebasestorage.app",
+  messagingSenderId: "462474862019",
+  appId: "1:462474862019:web:92cb905138b4b6f7ed7176",
+  measurementId: "G-1CB7FCBYXK"
+};
+initFirebase(FIREBASE_CFG);
 </script>
 </body>
 </html>
